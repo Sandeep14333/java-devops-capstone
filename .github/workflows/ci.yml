@@ -48,3 +48,18 @@ jobs:
       - name: Push Docker image to ECR
         run: |
           docker push 691831300481.dkr.ecr.eu-north-1.amazonaws.com/java-devops-capstone:${{ github.sha }}
+
+      - name: Configure kubectl
+        run: |
+          aws eks update-kubeconfig \
+            --name capstone-eks-cluster \
+            --region eu-north-1
+
+      - name: Deploy to EKS
+        run: |
+          kubectl set image deployment/capstone-api \
+            capstone-api=691831300481.dkr.ecr.eu-north-1.amazonaws.com/java-devops-capstone:${{ github.sha }}
+
+      - name: Verify deployment
+        run: |
+          kubectl rollout status deployment/capstone-api --timeout=180s

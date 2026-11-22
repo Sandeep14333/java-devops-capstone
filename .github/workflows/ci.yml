@@ -1,17 +1,16 @@
-
-name: Java CI Pipeline
+name: Java CI and ECR Deployment
 
 on:
   push:
     branches:
       - main
-  pull_request:
-    branches:
-      - main
+
+permissions:
+  contents: read
+  id-token: write
 
 jobs:
-  build:
-    name: Build and Test Java Application
+  build-and-push:
     runs-on: ubuntu-latest
 
     steps:
@@ -25,6 +24,27 @@ jobs:
           java-version: '21'
           cache: maven
 
-      - name: Build and test with Maven
+      - name: Build Java application
         run: mvn clean package
 
+      - name: Configure AWS credentials using OIDC
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: arn:aws:iam::691831300481:role/GitHubActions-ECR-Push-Policy
+          aws-region: eu-north-1
+
+      - name: Login to Amazon ECR
+        uses: aws-actions/amazon-ecr-login@v2
+
+      - name: Build Docker image
+        run: |
+          docker build -t java-devops-capstone:${{ github.sha }} .
+
+      - name: Tag Docker image
+        run: |
+          docker tag java-devops-capstone:${{ github.sha }} \
+          691831300481.dkr.ecr.eu-north-1.amazonaws.com/java-devops-capstone:${{ github.sha }}
+
+      - name: Push Docker image to ECR
+        run: |
+          docker push 691831300481.dkr.ecr.eu-north-1.amazonaws.com/java-devops-capstone:${{ github.sha }}
